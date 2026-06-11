@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+    <title>S-PULSE AR Photo Frame</title>
+    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: sans-serif; background-color: #000; }
+        
+        /* 1. 【画面表示の修正】横幅を100%固定し、上下ははみ出させる設定 */
+        #ar-frame-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 10;
+            pointer-events: none; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #ar-frame {
+            width: 100vw;  /* 横幅をスマホ画面に100%固定 */
+            height: 100vh;
+            object-fit: cover; /* 比率を保ったまま、画面いっぱいに広げる（上下がはみ出る） */
+        }
+
+        /* 📸 撮影ボタン（エスパルスオレンジ） */
+        #shutter-btn {
+            position: fixed;
+            bottom: 30px; left: 50%;
+            transform: translateX(-50%);
+            width: 75px; height: 75px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border: 5px solid #ff7f00;
+            border-radius: 50%;
+            z-index: 20;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            outline: none;
+        }
+        #shutter-btn:active {
+            transform: translateX(-50%) scale(0.9);
+        }
+
+        /* 🖼️ 撮影後の写真ポップアップ表示（長押し保存用） */
+        #result-popup {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.9);
+            z-index: 30;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        #result-img {
+            max-width: 90%;
+            max-height: 70%;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            border-radius: 8px;
+        }
+        .popup-text {
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            margin: 15px 0;
+            text-align: center;
+        }
+        #close-btn {
+            background: #ff7f00;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            font-size: 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ar-frame-container">
+        <img id="ar-frame" src="frame.png" alt="AR Frame" crossOrigin="anonymous">
+    </div>
+
+    <button id="shutter-btn"></button>
+
+    <div id="result-popup">
+        <p class="popup-text">画像を長押しして<br>「"写真"に追加」や「画像を保存」を<br>選んで保存してください！</p>
+        <img id="result-img" src="" alt="撮影された写真">
+        <button id="close-btn" onclick="closePopup()">もう一度撮る</button>
+    </div>
+
+    <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;" vr-mode-ui="enabled: false">
+        <a-entity camera></a-entity>
+    </a-scene>
+
+    <script>
+        const shutterBtn = document.getElementById('shutter-btn');
+        const popup = document.getElementById('result-popup');
+        const resultImg = document.getElementById('result-img');
+
+        shutterBtn.addEventListener('click', () => {
+            const video = document.querySelector('video');
+            const frameImg = document.getElementById('ar-frame');
+
+            if (!video) return;
+
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+
+            // 写真のサイズをカメラ映像に合わせる
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // 1. まず背景にカメラ映像を描画
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // 2. 【写真合成の修正】横幅を100%基準にし、上下をはみ出させてカットする計算
+            // フレームの横幅をカメラの横幅に完全に合わせる
+            const drawWidth = canvas.width;
+            // 比率を維持したままの高さを計算
+            const drawHeight = canvas.width * (frameImg.naturalHeight / frameImg.naturalWidth);
+            
+            // 横はピッタリなので端（0）から、縦は中央寄せにするためマイナス側にずらす（上下カット）
+            const offsetX = 0;
+            const offsetY = (canvas.height - drawHeight) / 2;
+
+            // 計算したサイズでフレームを上に重ねて描画
+            ctx.drawImage(frameImg, offsetX, offsetY, drawWidth, drawHeight);
+
+            try {
+                // ポップアップに表示
+                resultImg.src = canvas.toDataURL('image/png');
+                popup.style.display = 'flex';
+            } catch (err) {
+                alert('エラーが発生しました。スクリーンショットでの撮影をお試しください。');
+            }
+        });
+
+        function closePopup() {
+            popup.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
